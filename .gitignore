@@ -1,3 +1,7 @@
-venv/ .env
+venv/
+.env
 data/
 *.duckdb
+baseline.json
+__pycache__/
+chroma_db/

@@ -1,3 +1,4 @@
+import re
 from typing import TypedDict, List
 from dotenv import load_dotenv
 from langgraph.graph import StateGraph, END
@@ -5,62 +6,84 @@ from langchain_groq import ChatGroq
 
 from detectors import run_health_checks
 from rag_store import seed_if_needed, retrieve_context
+from remediation import ACTIONS, execute_action
 
 load_dotenv()
 seed_if_needed()
-
 llm = ChatGroq(model="openai/gpt-oss-120b", temperature=0)
 
+MENU = "\n".join(f"- {name}: {a['desc']}" for name, a in ACTIONS.items())
+
 class AgentState(TypedDict):
-    issues: List[str]
-    diagnoses: List[str]
+    issues: List[dict]
+    records: List[dict]
 
 def detect(state: AgentState) -> AgentState:
-    issues = run_health_checks()
-    state["issues"] = issues
-    print(f"Detected {len(issues)} issue(s).")
+    state["issues"] = run_health_checks()
+    print(f"Detected {len(state['issues'])} issue(s).")
     return state
 
-def diagnose_all(state: AgentState) -> AgentState:
-    diagnoses = []
+def plan(state: AgentState) -> AgentState:
+    records = []
     for issue in state["issues"]:
-        context = retrieve_context(issue)
-        prompt = f"""You are a data pipeline diagnosis agent.
+        context = retrieve_context(issue["message"])
+        prompt = f"""You are a data pipeline remediation agent.
 
-A failure was detected:
-{issue}
+Detected failure:
+{issue['message']}
 
-Similar historical fix patterns retrieved from a knowledge base:
+Similar historical fix patterns:
 {context}
 
-Diagnose the likely root cause and propose a specific remediation. Be concise (3-4 sentences)."""
-        response = llm.invoke(prompt)
-        diagnoses.append(response.content)
-    state["diagnoses"] = diagnoses
+Available actions:
+{MENU}
+
+First, in 2-3 sentences, diagnose the root cause. Then on the final line write exactly:
+ACTION: <one action name from the list>"""
+        text = llm.invoke(prompt).content
+        found = [m.lower() for m in re.findall(r"ACTION\W+([A-Za-z_]+)", text, re.IGNORECASE)]
+        valid = [m for m in found if m in ACTIONS]
+        action = valid[-1] if valid else "escalate_to_human"
+        records.append({"issue": issue, "diagnosis": text, "action": action})
+    state["records"] = records
+    return state
+
+def remediate(state: AgentState) -> AgentState:
+    for r in state["records"]:
+        r["status"], r["detail"] = execute_action(r["action"], r["issue"])
+    return state
+
+def verify(state: AgentState) -> AgentState:
+    remaining = {(i["type"], i["table"]) for i in run_health_checks()}
+    for r in state["records"]:
+        r["resolved"] = (r["issue"]["type"], r["issue"]["table"]) not in remaining
     return state
 
 def report(state: AgentState) -> AgentState:
     if not state["issues"]:
         print("Pipeline healthy - no action needed.")
         return state
-    for issue, diagnosis in zip(state["issues"], state["diagnoses"]):
-        print(f"\n--- ISSUE ---\n{issue}")
-        print(f"--- DIAGNOSIS ---\n{diagnosis}")
+    for r in state["records"]:
+        print(f"\n--- ISSUE ---\n{r['issue']['message']}")
+        print(f"--- ACTION CHOSEN --- {r['action']}")
+        print(f"--- RESULT --- {r['status']}: {r['detail']}")
+        print(f"--- VERIFIED RESOLVED --- {r['resolved']}")
     return state
-
-def route_after_detect(state: AgentState):
-    return "diagnose_all" if state["issues"] else "report"
 
 graph = StateGraph(AgentState)
 graph.add_node("detect", detect)
-graph.add_node("diagnose_all", diagnose_all)
+graph.add_node("plan", plan)
+graph.add_node("remediate", remediate)
+graph.add_node("verify", verify)
 graph.add_node("report", report)
 graph.set_entry_point("detect")
-graph.add_conditional_edges("detect", route_after_detect, {"diagnose_all": "diagnose_all", "report": "report"})
-graph.add_edge("diagnose_all", "report")
+graph.add_conditional_edges("detect", lambda s: "plan" if s["issues"] else "report",
+                            {"plan": "plan", "report": "report"})
+graph.add_edge("plan", "remediate")
+graph.add_edge("remediate", "verify")
+graph.add_edge("verify", "report")
 graph.add_edge("report", END)
-
 app = graph.compile()
 
 if __name__ == "__main__":
-    app.invoke({"issues": [], "diagnoses": []})
+    app.invoke({"issues": [], "records": []})

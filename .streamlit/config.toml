@@ -5,7 +5,13 @@ fileWatcherType = "none"
 gatherUsageStats = false
 
 [theme.light]
-primaryColor = "#028090"
+primaryColor = "#3B6CFF"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#EEF2FA"
+textColor = "#0F172A"
 
 [theme.dark]
-primaryColor = "#3CC4B2"
+primaryColor = "#6C8CFF"
+backgroundColor = "#131A2E"
+secondaryBackgroundColor = "#1B2440"
+textColor = "#E6EAF5"

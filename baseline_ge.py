@@ -6,7 +6,7 @@ from load_data import DB_PATH, TABLES
 gxe = gx.expectations
 RULES_PATH = "ge_rules.json"
 # Rule-based tools need a human to name which columns are categorical
-CATEGORICAL_COLUMNS = {"products": ["product_category_name"]}
+CATEGORICAL_COLUMNS = {"products": ["product_category_name"], "orders": ["order_status"], "payments": ["payment_type"]}
 
 TYPE_MAP = {
     "expect_table_columns_to_match_set": "SCHEMA DRIFT",

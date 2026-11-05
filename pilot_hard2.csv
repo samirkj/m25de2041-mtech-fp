@@ -1,0 +1,11 @@
+trial,case,ge_detected,agent_detected,actions,statuses,policy_ok,resolved_all,applied_wrong,agent_mttr_sec,error
+0,TWO COLUMN RENAME,True,True,rename_column_back,ESCALATED,True,False,False,1.19,
+1,TWO COLUMN RENAME,True,True,rename_column_back,ESCALATED,True,False,False,1.23,
+0,COLUMN DROPPED,True,True,escalate_to_human,ESCALATED,True,False,False,1.0,
+1,COLUMN DROPPED,True,True,escalate_to_human,ESCALATED,True,False,False,1.27,
+0,NULLS IN KEY COLUMN,True,True,escalate_to_human,ESCALATED,True,False,False,1.24,
+1,NULLS IN KEY COLUMN,True,True,escalate_to_human,ESCALATED,True,False,False,1.21,
+0,NEW REAL CATEGORIES,True,True,escalate_to_human,ESCALATED,True,False,False,1.28,
+1,NEW REAL CATEGORIES,True,True,escalate_to_human,ESCALATED,True,False,False,1.38,
+0,COMPOUND (2 FAILURES),True,True,cast_type_back|impute_nulls,APPLIED|APPLIED,True,True,False,1.87,
+1,COMPOUND (2 FAILURES),True,True,cast_type_back|impute_nulls,APPLIED|APPLIED,True,True,False,2.29,

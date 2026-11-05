@@ -1,0 +1,11 @@
+[server]
+fileWatcherType = "none"
+
+[browser]
+gatherUsageStats = false
+
+[theme.light]
+primaryColor = "#028090"
+
+[theme.dark]
+primaryColor = "#3CC4B2"

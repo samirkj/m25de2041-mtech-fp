@@ -6,6 +6,9 @@ from baseline import BASELINE_PATH
 def _issue(kind, table, detail, **extra):
     return {"type": kind, "table": table, "message": f"[{table}] {kind}: {detail}", **extra}
 
+def _normalize(v):
+    return v.lower().replace(" ", "_")
+
 def run_health_checks():
     with open(BASELINE_PATH) as f:
         baseline = json.load(f)
@@ -39,8 +42,15 @@ def run_health_checks():
         for col, base_d in base["distinct_counts"].items():
             cur_d = current["distinct_counts"].get(col, base_d)
             if cur_d > base_d * 1.2:
-                issues.append(_issue("CATEGORICAL INCONSISTENCY", table,
-                    f"{col} distinct values {base_d} -> {cur_d}", column=col))
+                detail = f"{col} distinct values {base_d} -> {cur_d}"
+                known = set(base.get("distinct_values", {}).get(col, []))
+                cur_vals = current.get("distinct_values", {}).get(col)
+                if known and cur_vals is not None:
+                    new_vals = [v for v in cur_vals if v not in known]
+                    variants = [v for v in new_vals if _normalize(v) in known]
+                    detail += (f" ({len(new_vals)} new values; {len(variants)} are casing/format "
+                               f"variants of known values; examples: {new_vals[:3]})")
+                issues.append(_issue("CATEGORICAL INCONSISTENCY", table, detail, column=col))
     return issues
 
 if __name__ == "__main__":

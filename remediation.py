@@ -1,5 +1,7 @@
 import duckdb
 from load_data import DB_PATH, load_table
+import time
+from cost_model import log_action
 
 def _columns(con, table):
     df = con.execute(f"DESCRIBE {table}").fetchdf()
@@ -70,7 +72,10 @@ ACTIONS = {
 }
 
 def execute_action(name, issue):
+    start = time.time()
     try:
-        return ACTIONS[name]["func"](issue)
+        status, detail = ACTIONS[name]["func"](issue)
     except Exception as e:
-        return "FAILED", str(e)
+        status, detail = "FAILED", str(e)
+    log_action(name, issue["table"], time.time() - start)
+    return status, detail

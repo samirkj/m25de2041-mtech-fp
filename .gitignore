@@ -6,3 +6,4 @@ baseline.json
 __pycache__/
 chroma_db/
 ge_rules.json
+telemetry.jsonl

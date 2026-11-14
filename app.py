@@ -442,6 +442,8 @@ def page_overview():
             else:
                 runs = runs.rename(columns={"time": "Time", "table": "Table", "failure": "Failure", "action": "Action",
                                             "result": "Result", "seconds": "Seconds", "cost_usd": "Cost ($)"})
+                runs["Cost ($)"] = runs["Cost ($)"].map(lambda x: f"{x:.2f}")
+                runs["Seconds"] = runs["Seconds"].map(lambda x: f"{x:.1f}")
                 st.dataframe(runs, hide_index=True)
     with right:
         with card("compare"):
@@ -530,7 +532,7 @@ def run_demo(choice, gate_on):
 
     run = {"choice": choice, "table": table, "label": label, "sec": sec, "ge_types": ge_types,
            "ge_sec": ge_sec, "rec": rec}
-    entry = {"time": datetime.now().strftime("%H:%M:%S"), "table": table, "failure": choice,
+    entry = {"time": datetime.now().strftime("%d %b %H:%M"), "table": table, "failure": choice,
              "action": rec["action"] if rec else "none", "result": label, "seconds": round(sec, 1),
              "cost_usd": round(rec["est_cost"], 2) if rec and rec["status"] == "APPLIED" else 0.0}
     with open(RUNS_PATH, "a") as f:
@@ -651,7 +653,7 @@ def page_cost():
     fc = get_forecast()
     C = estimate_cost("reingest_table", "orders")
     f = fc["forecast"].astype(float).tolist()
-    days = pd.to_datetime(fc["ds"]).dt.strftime("%b %d").tolist()
+    days = [f"Day {i + 1}" for i in range(len(f))]
 
     with card("chart"):
         ctitle("Forecast spend and reingest decision",
@@ -666,7 +668,7 @@ def page_cost():
         with card("mape"):
             ctitle("Forecast error (MAPE)", "Target below 12%")
             res = get_mape()
-            st.dataframe(pd.DataFrame({"Model": [k.capitalize() for k in res],
+            st.dataframe(pd.DataFrame({"Model": [{"xgboost": "XGBoost"}.get(k, k.capitalize()) for k in res],
                                        "MAPE %": [round(v, 2) for v in res.values()]}), hide_index=True)
     with right:
         with card("costs"):
@@ -728,10 +730,16 @@ def page_bench():
             if on is not None:
                 vd = on[on["failure"] == "VOLUME DROP"]
                 deferred = int((vd["gate_decision"] == "DEFERRED").sum())
+                wrong_on = int((on["action_correct"] == 0).sum())
+                wrong_off = int((off["action_correct"] == 0).sum())
+                deferred_all = int((on["gate_decision"] == "DEFERRED").sum())
                 comp = pd.DataFrame({
-                    "": ["Resolved", "Remediation spend per trial", "Reingests deferred"],
-                    "Gate off": [f"{off['resolved'].mean() * 100:.0f}%", f"${off['cost_usd'].mean():.2f}", "0"],
-                    "Gate on": [f"{on['resolved'].mean() * 100:.0f}%", f"${on['cost_usd'].mean():.2f}",
+                    "": ["Resolved", "Deferred by the gate", "Wrong action chosen",
+                         "Remediation spend per trial", "Reingests deferred"],
+                    "Gate off": [f"{off['resolved'].mean() * 100:.0f}%", "0%",
+                                 f"{wrong_off / len(off) * 100:.0f}%", f"${off['cost_usd'].mean():.2f}", "0"],
+                    "Gate on": [f"{on['resolved'].mean() * 100:.0f}%", f"{deferred_all / len(on) * 100:.0f}%",
+                                f"{wrong_on / len(on) * 100:.0f}%", f"${on['cost_usd'].mean():.2f}",
                                 f"{deferred} of {len(vd)}"],
                 })
                 st.dataframe(comp, hide_index=True)
